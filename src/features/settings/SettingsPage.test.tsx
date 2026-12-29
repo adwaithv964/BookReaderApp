@@ -79,11 +79,15 @@ describe('SettingsPage persistence and comfort controls', () => {
     expect(screen.getByText('70%')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Dark' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(screen.getByText('100%')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Curl' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByText('75%')).toBeInTheDocument();
   });
 
   it('does not claim medical or guaranteed eye protection', async () => {

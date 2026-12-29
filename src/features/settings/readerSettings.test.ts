@@ -48,15 +48,27 @@ describe('readerSettings schema and persistence', () => {
         reducedMotion: 'on',
       }),
     );
-    expect(parsed.theme).toBe('light');
+    expect(parsed.theme).toBe('dark');
     expect(parsed.pageFilter).toBe('sepia');
     expect(parsed.brightness).toBe(MIN_BRIGHTNESS);
-    expect(parsed.warmth).toBe(0);
+    expect(parsed.warmth).toBe(0.15);
     expect(parsed.pageMargin).toBe('wide');
     expect(parsed.orientation).toBe('auto');
     expect(parsed.transitionMode).toBe('slide');
-    expect(parsed.transitionSpeed).toBe('medium');
+    expect(parsed.transitionSpeed).toBe('slow');
     expect(parsed.reducedMotion).toBe('on');
+  });
+
+  it('uses the requested default display and turn settings', () => {
+    expect(DEFAULT_READER_SETTINGS).toMatchObject({
+      theme: 'dark',
+      pageFilter: 'sepia',
+      brightness: 0.75,
+      warmth: 0.15,
+      pageMargin: 'compact',
+      transitionMode: 'curl',
+      transitionSpeed: 'slow',
+    });
   });
 
   it('round-trips settings via storage adapter and handles storage errors gracefully', async () => {

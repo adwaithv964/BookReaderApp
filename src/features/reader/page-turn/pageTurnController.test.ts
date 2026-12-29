@@ -55,6 +55,10 @@ describe('createPageTurnController', () => {
 
     controller.setReducedMotion(false);
     expect(controller.getState().effectiveMode).toBe('slide');
+    expect(controller.getState().durationMs).toBe(950);
+
+    controller.setTransitionSpeed('medium');
+    expect(controller.getState().transitionSpeed).toBe('medium');
     expect(controller.getState().durationMs).toBe(580);
 
     controller.setTransitionSpeed('slow');

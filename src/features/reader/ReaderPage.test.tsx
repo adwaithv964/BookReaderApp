@@ -204,12 +204,12 @@ describe('ReaderPage PDF lifecycle', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(
-      await screen.findByRole('img', { name: 'PDF page 2 of 4' }),
+      await screen.findByRole('img', { name: 'PDF page 2 of 4' }, { timeout: 2500 }),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
     expect(
-      await screen.findByRole('img', { name: 'PDF page 1 of 4' }),
+      await screen.findByRole('img', { name: 'PDF page 1 of 4' }, { timeout: 2500 }),
     ).toBeInTheDocument();
 
     view.unmount();
@@ -341,12 +341,16 @@ describe('ReaderPage PDF lifecycle', () => {
     expect(
       await screen.findByRole('img', { name: 'PDF page 1 of 3' }),
     ).toBeInTheDocument();
-    // Default warmth is 0 (crisp white, no yellow tint overlay).
-    expect(screen.queryByTestId('warmth-overlay')).not.toBeInTheDocument();
+    // Default warmth is 15% warm; dropping it to 0% hides the warmth overlay.
+    expect(screen.getByTestId('warmth-overlay')).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Reading display options' }),
     );
+    fireEvent.change(screen.getByLabelText('Light / Warmth'), {
+      target: { value: '0' },
+    });
+    expect(screen.queryByTestId('warmth-overlay')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Light / Warmth'), {
       target: { value: '50' },
     });
@@ -404,7 +408,7 @@ describe('ReaderPage PDF lifecycle', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(
-      await screen.findByRole('img', { name: 'PDF page 2 of 5' }),
+      await screen.findByRole('img', { name: 'PDF page 2 of 5' }, { timeout: 2500 }),
     ).toBeInTheDocument();
 
     await waitFor(() => {
@@ -463,7 +467,7 @@ describe('ReaderPage PDF lifecycle', () => {
     // Navigate to page 5, then jump back to page 4 using bookmark.
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(
-      await screen.findByRole('img', { name: 'PDF page 5 of 6' }),
+      await screen.findByRole('img', { name: 'PDF page 5 of 6' }, { timeout: 2500 }),
     ).toBeInTheDocument();
     expect(updateProgress).toHaveBeenCalledWith('book-1', 4, 6);
 

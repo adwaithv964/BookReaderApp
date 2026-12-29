@@ -34,14 +34,14 @@ export interface ReaderSettings {
 
 export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   schemaVersion: SETTINGS_SCHEMA_VERSION,
-  theme: 'light',
-  pageFilter: 'original',
-  brightness: 1.0,
-  warmth: 0.0,
+  theme: 'dark',
+  pageFilter: 'sepia',
+  brightness: 0.75,
+  warmth: 0.15,
   pageMargin: 'compact',
   orientation: 'auto',
   transitionMode: 'curl',
-  transitionSpeed: 'medium',
+  transitionSpeed: 'slow',
   reducedMotion: 'system',
 };
 

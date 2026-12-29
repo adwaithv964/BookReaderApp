@@ -47,7 +47,7 @@ export function createPageTurnController(
 ): PageTurnController {
   const initialCount = Math.max(0, Math.floor(options.pageCount ?? 0));
   const initialMode: PageTransitionMode = options.transitionMode ?? 'curl';
-  const initialSpeed: PageTransitionSpeed = options.transitionSpeed ?? 'medium';
+  const initialSpeed: PageTransitionSpeed = options.transitionSpeed ?? 'slow';
   const initialReduced = Boolean(options.reducedMotion);
   const initialEffective = resolveEffectiveMode(initialMode, initialReduced);
 
