@@ -2,9 +2,9 @@ export type PageTransitionMode = 'none' | 'slide' | 'curl';
 export type PageTransitionSpeed = 'slow' | 'medium' | 'fast';
 
 export const TRANSITION_SPEED_MS: Readonly<Record<PageTransitionSpeed, number>> = {
-  slow: 680,
-  medium: 420,
-  fast: 200,
+  slow: 950,
+  medium: 580,
+  fast: 280,
 };
 
 export type PageTurnDirection = 'forward' | 'backward' | 'jump';

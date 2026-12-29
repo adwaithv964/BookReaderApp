@@ -742,19 +742,23 @@ ion-content {
   width: 100%;
   display: flex;
   justify-content: center;
-  perspective: 1800px;
   touch-action: pan-y;
-  overflow: hidden;
+  overflow: visible;
 }
 
-.br-page-turn-preview {
+/* Transient Canvas 2D physical corner-curl overlay (zero size when idle) */
+.br-curl-overlay {
   position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   pointer-events: none;
-  z-index: 0;
+  display: none;
+  z-index: 5;
+}
+
+.br-curl-overlay--active {
+  display: block;
 }
 
 .br-page-turn {
@@ -783,47 +787,6 @@ ion-content {
   animation: br-fade-in 200ms var(--br-ease-standard) both;
 }
 
-.br-page-turn--curl-forward {
-  will-change: transform, opacity;
-  transform-origin: left center;
-  animation: br-curl-forward var(--br-turn-duration, 420ms)
-    cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.br-page-turn--curl-backward {
-  will-change: transform, opacity;
-  transform-origin: right center;
-  animation: br-curl-backward var(--br-turn-duration, 420ms)
-    cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.br-page-turn--curl-jump {
-  will-change: opacity;
-  animation: br-fade-in 220ms var(--br-ease-standard) both;
-}
-
-/* Edge lighting & spine crease sheen overlay during curl transition */
-.br-page-curl-sheen {
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  border-radius: 4px;
-  background: linear-gradient(
-    90deg,
-    rgba(24, 18, 12, 0.2) 0%,
-    rgba(255, 250, 240, 0.22) 14%,
-    rgba(255, 255, 255, 0) 44%,
-    rgba(24, 18, 12, 0.14) 88%,
-    rgba(24, 18, 12, 0.28) 100%
-  );
-  animation: br-curl-sheen-fade var(--br-turn-duration, 420ms)
-    cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.br-page-curl-sheen--drag {
-  animation: none;
-}
-
 @keyframes br-slide-forward {
   from {
     opacity: 0.85;
@@ -843,51 +806,6 @@ ion-content {
   to {
     opacity: 1;
     transform: none;
-  }
-}
-
-@keyframes br-curl-forward {
-  0% {
-    opacity: 0.72;
-    transform: perspective(1800px) rotateY(-42deg) translate3d(26%, 0, 0);
-    filter: drop-shadow(-18px 10px 26px rgba(24, 16, 10, 0.34));
-  }
-  65% {
-    opacity: 1;
-    transform: perspective(1800px) rotateY(-8deg) translate3d(2%, 0, 0);
-    filter: drop-shadow(-6px 4px 10px rgba(24, 16, 10, 0.14));
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
-}
-
-@keyframes br-curl-backward {
-  0% {
-    opacity: 0.72;
-    transform: perspective(1800px) rotateY(42deg) translate3d(-26%, 0, 0);
-    filter: drop-shadow(18px 10px 26px rgba(24, 16, 10, 0.34));
-  }
-  65% {
-    opacity: 1;
-    transform: perspective(1800px) rotateY(8deg) translate3d(-2%, 0, 0);
-    filter: drop-shadow(6px 4px 10px rgba(24, 16, 10, 0.14));
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
-}
-
-@keyframes br-curl-sheen-fade {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
   }
 }
 

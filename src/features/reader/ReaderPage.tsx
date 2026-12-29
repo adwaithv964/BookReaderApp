@@ -59,7 +59,10 @@ import {
 } from '../settings/readerSettings';
 import { parseJumpPageInput } from './page-turn/gestures';
 import { createPageTurnController } from './page-turn/pageTurnController';
-import { PageTurnStage } from './page-turn/PageTurnStage';
+import {
+  PageTurnStage,
+  type PageTurnStageHandle,
+} from './page-turn/PageTurnStage';
 import {
   TRANSITION_SPEED_MS,
   type PageTransitionMode,
@@ -261,6 +264,7 @@ export function ReaderPage({
   const cancelIdlePrefetchRef = useRef<(() => void) | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const surfaceRef = useRef<HTMLElement | null>(null);
+  const pageTurnStageRef = useRef<PageTurnStageHandle | null>(null);
   const lastBucketWidthRef = useRef<number>(DEFAULT_CONTAINER_WIDTH);
   const lastDprBucketRef = useRef<number>(1);
 
@@ -647,7 +651,11 @@ export function ReaderPage({
     status,
   ]);
 
-  // Provides cached adjacent page bitmap to PageTurnStage for layered flip reveal.
+  const getCurrentCanvas = useCallback((): HTMLCanvasElement | null => {
+    return canvasHostRef.current?.querySelector('canvas') ?? null;
+  }, []);
+
+  // Provides cached adjacent page bitmap to PageTurnStage for layered curl reveal.
   const getPreviewCanvas = useCallback(
     (dir: 'next' | 'prev'): HTMLCanvasElement | null => {
       const targetPage = dir === 'next' ? currentPage + 1 : currentPage - 1;
@@ -697,6 +705,22 @@ export function ReaderPage({
     controllerRef.current.previousPage();
   }, []);
 
+  const triggerAnimatedNext = useCallback(() => {
+    if (pageTurnStageRef.current) {
+      pageTurnStageRef.current.triggerTurn('forward');
+    } else {
+      handleNext();
+    }
+  }, [handleNext]);
+
+  const triggerAnimatedPrevious = useCallback(() => {
+    if (pageTurnStageRef.current) {
+      pageTurnStageRef.current.triggerTurn('backward');
+    } else {
+      handlePrevious();
+    }
+  }, [handlePrevious]);
+
   const stopBubble = useCallback((event: MouseEvent<HTMLElement>) => {
     event.stopPropagation();
   }, []);
@@ -739,9 +763,9 @@ export function ReaderPage({
         return;
       }
       if (event.key === 'ArrowRight') {
-        controllerRef.current.nextPage();
+        triggerAnimatedNext();
       } else if (event.key === 'ArrowLeft') {
-        controllerRef.current.previousPage();
+        triggerAnimatedPrevious();
       } else if (event.key === 'Home') {
         controllerRef.current.goToPage(0);
       } else if (event.key === 'End') {
@@ -752,7 +776,13 @@ export function ReaderPage({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [appearanceOpen, bookmarksOpen, status]);
+  }, [
+    appearanceOpen,
+    bookmarksOpen,
+    status,
+    triggerAnimatedNext,
+    triggerAnimatedPrevious,
+  ]);
 
   const handlePasswordSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -966,12 +996,16 @@ export function ReaderPage({
 
     return (
       <PageTurnStage
+        ref={pageTurnStageRef}
         effectiveMode={turnState.effectiveMode}
         durationMs={turnState.durationMs}
         direction={turnState.lastDirection}
         turnToken={turnState.turnToken}
         canGoNext={currentPage < pageCount}
         canGoPrevious={currentPage > 1}
+        pageFilter={settings.pageFilter}
+        darkMode={settings.pageFilter === 'invert-dark'}
+        getCurrentCanvas={getCurrentCanvas}
         getPreviewCanvas={getPreviewCanvas}
         onNext={handleNext}
         onPrevious={handlePrevious}
@@ -1469,7 +1503,7 @@ export function ReaderPage({
                   aria-label="Previous page"
                   disabled={currentPage <= 1}
                   tabIndex={controlsVisible ? 0 : -1}
-                  onClick={handlePrevious}
+                  onClick={triggerAnimatedPrevious}
                 >
                   <IonIcon icon={chevronBackOutline} aria-hidden="true" />
                 </button>
@@ -1498,7 +1532,7 @@ export function ReaderPage({
                   aria-label="Next page"
                   disabled={currentPage >= pageCount}
                   tabIndex={controlsVisible ? 0 : -1}
-                  onClick={handleNext}
+                  onClick={triggerAnimatedNext}
                 >
                   <IonIcon icon={chevronForwardOutline} aria-hidden="true" />
                 </button>
