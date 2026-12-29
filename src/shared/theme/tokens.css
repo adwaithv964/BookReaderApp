@@ -1,0 +1,191 @@
+/* BookReader Design System Tokens
+ * Calm, book-inspired warm-paper defaults with light, dark, cream, and sepia
+ * shell token support. Warm/sepia palettes are comfort preferences, not medical
+ * or eye-protection guarantees.
+ */
+
+:root {
+  /* Typography */
+  --br-font-sans: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    system-ui, sans-serif;
+  --br-font-serif: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia,
+    'Times New Roman', serif;
+
+  /* Fluid type scale (respects user root font scaling) */
+  --br-text-xs: 0.75rem;
+  --br-text-sm: 0.875rem;
+  --br-text-base: 1rem;
+  --br-text-lg: 1.125rem;
+  --br-text-xl: 1.375rem;
+  --br-text-2xl: 1.75rem;
+
+  /* Spacing scale */
+  --br-space-1: 0.25rem;
+  --br-space-2: 0.5rem;
+  --br-space-3: 0.75rem;
+  --br-space-4: 1rem;
+  --br-space-5: 1.25rem;
+  --br-space-6: 1.5rem;
+  --br-space-8: 2rem;
+  --br-space-10: 2.5rem;
+  --br-space-12: 3rem;
+
+  /* Radii */
+  --br-radius-sm: 8px;
+  --br-radius-md: 12px;
+  --br-radius-lg: 18px;
+  --br-radius-pill: 999px;
+
+  /* Touch target & layout sizing */
+  --br-touch-min: 44px;
+  --br-touch-comfortable: 48px;
+  --br-max-content: 720px;
+  --br-max-library: 1080px;
+  --br-nav-height: 64px;
+
+  /* Motion */
+  --br-duration-fast: 150ms;
+  --br-duration-base: 220ms;
+  --br-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Light warm-paper default palette */
+  --br-bg: #faf7f2;
+  --br-surface: #ffffff;
+  --br-surface-elevated: #f3eee5;
+  --br-reader-bg: #fbf8f1;
+  --br-ink: #1f1b16;
+  --br-ink-muted: #5c5347;
+  --br-border: #e2d9c8;
+  --br-accent: #8a4b2a;
+  --br-accent-hover: #713c20;
+  --br-accent-contrast: #fffaf5;
+  --br-accent-soft: #f2e4d8;
+  --br-danger: #a62c2b;
+  --br-danger-soft: #fbe9e8;
+  --br-warning: #8f5b00;
+  --br-warning-soft: #fcf3de;
+  --br-focus-ring: #8a4b2a;
+  --br-shadow-sm: 0 1px 2px rgba(31, 27, 22, 0.06);
+  --br-shadow-md: 0 8px 24px rgba(31, 27, 22, 0.12);
+
+  /* Bind Ionic core tokens to BookReader palette */
+  --ion-font-family: var(--br-font-sans);
+  --ion-background-color: var(--br-bg);
+  --ion-background-color-rgb: 250, 247, 242;
+  --ion-text-color: var(--br-ink);
+  --ion-text-color-rgb: 31, 27, 22;
+  --ion-card-background: var(--br-surface);
+  --ion-item-background: var(--br-surface);
+  --ion-toolbar-background: var(--br-bg);
+  --ion-toolbar-color: var(--br-ink);
+  --ion-toolbar-border-color: var(--br-border);
+  --ion-border-color: var(--br-border);
+  --ion-color-primary: var(--br-accent);
+  --ion-color-primary-contrast: var(--br-accent-contrast);
+  --ion-color-primary-shade: var(--br-accent-hover);
+  --ion-color-primary-tint: #9d6344;
+  --ion-color-danger: var(--br-danger);
+  --ion-color-medium: var(--br-ink-muted);
+}
+
+/* Cream paper shell token option */
+:root[data-br-theme='cream'] {
+  --br-bg: #f6efe0;
+  --br-surface: #fcf8ef;
+  --br-surface-elevated: #ece2cc;
+  --br-reader-bg: #f8f1e2;
+  --br-ink: #241d15;
+  --br-ink-muted: #5c503f;
+  --br-border: #ddd0b6;
+  --br-accent: #7f4726;
+  --br-accent-hover: #67381d;
+  --br-accent-soft: #eadcc7;
+  --br-focus-ring: #7f4726;
+  --ion-background-color-rgb: 246, 239, 224;
+  --ion-text-color-rgb: 36, 29, 21;
+}
+
+/* Sepia shell token option */
+:root[data-br-theme='sepia'] {
+  --br-bg: #eee1c8;
+  --br-surface: #f5ebd7;
+  --br-surface-elevated: #e2d1b1;
+  --br-reader-bg: #f0e4cc;
+  --br-ink: #2c2015;
+  --br-ink-muted: #5f4b37;
+  --br-border: #cfbc98;
+  --br-accent: #703b1c;
+  --br-accent-hover: #5a2e15;
+  --br-accent-soft: #dfd0b4;
+  --br-focus-ring: #703b1c;
+  --ion-background-color-rgb: 238, 225, 200;
+  --ion-text-color-rgb: 44, 32, 21;
+}
+
+/* Explicit dark theme */
+:root[data-br-theme='dark'] {
+  --br-bg: #161412;
+  --br-surface: #201d19;
+  --br-surface-elevated: #2a2621;
+  --br-reader-bg: #181613;
+  --br-ink: #efe9de;
+  --br-ink-muted: #b8ae9e;
+  --br-border: #3a342c;
+  --br-accent: #d99b6c;
+  --br-accent-hover: #e5b087;
+  --br-accent-contrast: #1a1410;
+  --br-accent-soft: #33271e;
+  --br-danger: #f08a88;
+  --br-danger-soft: #3a2020;
+  --br-warning: #e8be6c;
+  --br-warning-soft: #362c18;
+  --br-focus-ring: #e5b087;
+  --br-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --br-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.48);
+  --ion-background-color-rgb: 22, 20, 18;
+  --ion-text-color-rgb: 239, 233, 222;
+}
+
+/* System dark mode when following system preference */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-br-theme]),
+  :root[data-br-theme='system'] {
+    --br-bg: #161412;
+    --br-surface: #201d19;
+    --br-surface-elevated: #2a2621;
+    --br-reader-bg: #181613;
+    --br-ink: #efe9de;
+    --br-ink-muted: #b8ae9e;
+    --br-border: #3a342c;
+    --br-accent: #d99b6c;
+    --br-accent-hover: #e5b087;
+    --br-accent-contrast: #1a1410;
+    --br-accent-soft: #33271e;
+    --br-danger: #f08a88;
+    --br-danger-soft: #3a2020;
+    --br-warning: #e8be6c;
+    --br-warning-soft: #362c18;
+    --br-focus-ring: #e5b087;
+    --br-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --br-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.48);
+    --ion-background-color-rgb: 22, 20, 18;
+    --ion-text-color-rgb: 239, 233, 222;
+  }
+}
+
+/* Respect reduced motion preferences globally */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --br-duration-fast: 0ms;
+    --br-duration-base: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

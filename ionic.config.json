@@ -1,0 +1,7 @@
+{
+  "name": "e-BookReader",
+  "integrations": {
+    "capacitor": {}
+  },
+  "type": "react-vite"
+}
