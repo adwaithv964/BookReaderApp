@@ -8,6 +8,7 @@ import {
 import {
   capacitorPreferencesStorage,
   clampBrightness,
+  clampWarmth,
   DEFAULT_READER_SETTINGS,
   loadReaderSettings,
   resolveEffectiveReducedMotion,
@@ -88,6 +89,10 @@ export function ThemeProvider({
             partial.brightness !== undefined
               ? clampBrightness(partial.brightness)
               : prev.brightness,
+          warmth:
+            partial.warmth !== undefined
+              ? clampWarmth(partial.warmth)
+              : prev.warmth,
         };
         void saveReaderSettings(next, storage);
         return next;

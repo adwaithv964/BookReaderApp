@@ -742,12 +742,24 @@ ion-content {
   width: 100%;
   display: flex;
   justify-content: center;
-  perspective: 1400px;
+  perspective: 1800px;
   touch-action: pan-y;
+  overflow: hidden;
+}
+
+.br-page-turn-preview {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .br-page-turn {
   position: relative;
+  z-index: 1;
   width: 100%;
   display: flex;
   justify-content: center;
@@ -756,34 +768,38 @@ ion-content {
 
 .br-page-turn--slide-forward {
   will-change: transform, opacity;
-  animation: br-slide-forward 200ms var(--br-ease-standard) both;
+  animation: br-slide-forward var(--br-turn-duration, 420ms)
+    cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .br-page-turn--slide-backward {
   will-change: transform, opacity;
-  animation: br-slide-backward 200ms var(--br-ease-standard) both;
+  animation: br-slide-backward var(--br-turn-duration, 420ms)
+    cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .br-page-turn--slide-jump {
   will-change: opacity;
-  animation: br-fade-in 180ms var(--br-ease-standard) both;
+  animation: br-fade-in 200ms var(--br-ease-standard) both;
 }
 
 .br-page-turn--curl-forward {
   will-change: transform, opacity;
   transform-origin: left center;
-  animation: br-curl-forward 280ms var(--br-ease-standard) both;
+  animation: br-curl-forward var(--br-turn-duration, 420ms)
+    cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .br-page-turn--curl-backward {
   will-change: transform, opacity;
   transform-origin: right center;
-  animation: br-curl-backward 280ms var(--br-ease-standard) both;
+  animation: br-curl-backward var(--br-turn-duration, 420ms)
+    cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .br-page-turn--curl-jump {
   will-change: opacity;
-  animation: br-fade-in 200ms var(--br-ease-standard) both;
+  animation: br-fade-in 220ms var(--br-ease-standard) both;
 }
 
 /* Edge lighting & spine crease sheen overlay during curl transition */
@@ -794,18 +810,24 @@ ion-content {
   border-radius: 4px;
   background: linear-gradient(
     90deg,
-    rgba(24, 18, 12, 0.14) 0%,
-    rgba(255, 255, 255, 0.18) 12%,
-    rgba(255, 255, 255, 0) 42%,
-    rgba(24, 18, 12, 0.08) 100%
+    rgba(24, 18, 12, 0.2) 0%,
+    rgba(255, 250, 240, 0.22) 14%,
+    rgba(255, 255, 255, 0) 44%,
+    rgba(24, 18, 12, 0.14) 88%,
+    rgba(24, 18, 12, 0.28) 100%
   );
-  animation: br-curl-sheen-fade 280ms var(--br-ease-standard) both;
+  animation: br-curl-sheen-fade var(--br-turn-duration, 420ms)
+    cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.br-page-curl-sheen--drag {
+  animation: none;
 }
 
 @keyframes br-slide-forward {
   from {
-    opacity: 0.4;
-    transform: translate3d(28px, 0, 0);
+    opacity: 0.85;
+    transform: translate3d(92%, 0, 0);
   }
   to {
     opacity: 1;
@@ -815,8 +837,8 @@ ion-content {
 
 @keyframes br-slide-backward {
   from {
-    opacity: 0.4;
-    transform: translate3d(-28px, 0, 0);
+    opacity: 0.85;
+    transform: translate3d(-92%, 0, 0);
   }
   to {
     opacity: 1;
@@ -825,12 +847,17 @@ ion-content {
 }
 
 @keyframes br-curl-forward {
-  from {
-    opacity: 0.65;
-    transform: perspective(1400px) rotateY(-12deg) translate3d(18px, 0, 0);
-    filter: drop-shadow(-12px 10px 18px rgba(31, 27, 22, 0.22));
+  0% {
+    opacity: 0.72;
+    transform: perspective(1800px) rotateY(-42deg) translate3d(26%, 0, 0);
+    filter: drop-shadow(-18px 10px 26px rgba(24, 16, 10, 0.34));
   }
-  to {
+  65% {
+    opacity: 1;
+    transform: perspective(1800px) rotateY(-8deg) translate3d(2%, 0, 0);
+    filter: drop-shadow(-6px 4px 10px rgba(24, 16, 10, 0.14));
+  }
+  100% {
     opacity: 1;
     transform: none;
     filter: none;
@@ -838,12 +865,17 @@ ion-content {
 }
 
 @keyframes br-curl-backward {
-  from {
-    opacity: 0.65;
-    transform: perspective(1400px) rotateY(12deg) translate3d(-18px, 0, 0);
-    filter: drop-shadow(12px 10px 18px rgba(31, 27, 22, 0.22));
+  0% {
+    opacity: 0.72;
+    transform: perspective(1800px) rotateY(42deg) translate3d(-26%, 0, 0);
+    filter: drop-shadow(18px 10px 26px rgba(24, 16, 10, 0.34));
   }
-  to {
+  65% {
+    opacity: 1;
+    transform: perspective(1800px) rotateY(8deg) translate3d(-2%, 0, 0);
+    filter: drop-shadow(6px 4px 10px rgba(24, 16, 10, 0.14));
+  }
+  100% {
     opacity: 1;
     transform: none;
     filter: none;
@@ -923,17 +955,149 @@ ion-content {
   cursor: pointer;
 }
 
-/* Reader margin presets */
+/* Reader margin presets & fullscreen edge-to-edge fit */
 .br-reader-surface--margin-compact {
-  padding-inline: var(--br-space-2);
+  padding: calc(var(--br-space-12) + env(safe-area-inset-top)) var(--br-space-1)
+    calc(var(--br-space-12) + env(safe-area-inset-bottom));
 }
 
 .br-reader-surface--margin-comfortable {
-  padding-inline: var(--br-space-4);
+  padding: calc(var(--br-space-12) + env(safe-area-inset-top)) var(--br-space-4)
+    calc(var(--br-space-12) + env(safe-area-inset-bottom));
 }
 
 .br-reader-surface--margin-wide {
-  padding-inline: clamp(var(--br-space-6), 8vw, var(--br-space-12));
+  padding: calc(var(--br-space-12) + env(safe-area-inset-top))
+    clamp(var(--br-space-6), 8vw, var(--br-space-12))
+    calc(var(--br-space-12) + env(safe-area-inset-bottom));
+}
+
+.br-reader-surface--fullscreen {
+  padding: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.br-reader-surface--fullscreen .br-pdf-canvas {
+  max-height: 100dvh;
+  width: auto !important;
+  max-width: 100vw;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Crisp warm-amber tint overlay (multiply keeps black ink sharp) */
+.br-warmth-overlay {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  mix-blend-mode: multiply;
+  transition: background-color var(--br-duration-fast) var(--br-ease-standard);
+}
+
+.br-slider--warmth {
+  accent-color: #c87b35;
+}
+
+/* Sleek compact Reader top/bottom chrome */
+.br-reader-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.br-icon-btn {
+  padding: 0;
+  width: var(--br-touch-min);
+  height: var(--br-touch-min);
+  min-width: var(--br-touch-min);
+  min-height: var(--br-touch-min);
+}
+
+.br-badge-btn {
+  position: relative;
+}
+
+.br-icon-count {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--br-accent);
+  color: var(--br-accent-contrast);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.br-aa-btn {
+  font-family: var(--br-font-serif);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.br-reader-chrome--slim {
+  padding: var(--br-space-1) var(--br-space-2)
+    max(var(--br-space-1), env(safe-area-inset-bottom));
+  min-height: calc(52px + env(safe-area-inset-bottom));
+}
+
+.br-slim-pager {
+  display: flex;
+  align-items: center;
+  gap: var(--br-space-1);
+  width: 100%;
+}
+
+.br-scrubber-wrap {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.br-scrubber {
+  min-height: 28px;
+  margin: 0;
+}
+
+.br-aa-sheet {
+  gap: var(--br-space-3);
+}
+
+.br-aa-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.br-aa-label {
+  font-size: var(--br-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--br-ink-muted);
+}
+
+.br-mode-group--full {
+  width: 100%;
+  display: flex;
+}
+
+.br-mode-group--full .br-mode-btn {
+  flex: 1 1 0;
+}
+
+.br-pill-option--compact {
+  min-height: 40px;
+  padding: var(--br-space-1) var(--br-space-3);
+  font-size: var(--br-text-xs);
 }
 
 /* PDF canvas comfort filters (applied non-destructively to rendered canvas) */

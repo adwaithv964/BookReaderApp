@@ -1,19 +1,18 @@
-import {
-  IonContent,
-  IonIcon,
-  IonPage,
-} from '@ionic/react';
+import { IonContent, IonIcon, IonPage } from '@ionic/react';
+import { Capacitor } from '@capacitor/core';
 import {
   arrowBackOutline,
   bookmark,
   bookmarkOutline,
-  bookmarksOutline,
   chevronBackOutline,
   chevronForwardOutline,
+  closeOutline,
+  contractOutline,
   documentTextOutline,
   ellipsisVerticalOutline,
+  expandOutline,
+  listOutline,
   lockClosedOutline,
-  settingsOutline,
   trashOutline,
 } from 'ionicons/icons';
 import {
@@ -35,24 +34,37 @@ import {
   type ReadingDataRepository,
   type ReadingSessionTracker,
 } from '../reading-data/readingDataRepository';
-import { Capacitor } from '@capacitor/core';
 import { APP_PAUSE_EVENT } from '../../platform/lifecycle/appLifecycle';
 import {
+  applyFullscreenMode,
   BookDocument,
   resolveNativeContentUrl,
 } from '../../platform/files/nativeBookDocument';
 import { getSessionFile } from '../../platform/files/sessionFileRegistry';
 import type { BookRecord } from '../../platform/storage/bookRepository';
-import { useReaderSettings } from '../../shared/theme/themeContext';
+import {
+  SHELL_THEME_OPTIONS,
+  useReaderSettings,
+} from '../../shared/theme/themeContext';
 import { ROUTES } from '../../shared/routing/routes';
 import { StateView } from '../../shared/ui/StateView';
-import { applyOrientationPreference } from '../settings/readerSettings';
+import {
+  MAX_BRIGHTNESS,
+  MAX_WARMTH,
+  MIN_BRIGHTNESS,
+  MIN_WARMTH,
+  applyOrientationPreference,
+  type PageMarginPreset,
+  type PdfPageFilter,
+} from '../settings/readerSettings';
 import { parseJumpPageInput } from './page-turn/gestures';
 import { createPageTurnController } from './page-turn/pageTurnController';
 import { PageTurnStage } from './page-turn/PageTurnStage';
-import type {
-  PageTransitionMode,
-  PageTurnEngineState,
+import {
+  TRANSITION_SPEED_MS,
+  type PageTransitionMode,
+  type PageTransitionSpeed,
+  type PageTurnEngineState,
 } from './page-turn/types';
 import {
   buildPageCacheKey,
@@ -94,8 +106,9 @@ export interface ReaderPageProps {
   readonly initialTransitionMode?: PageTransitionMode;
 }
 
-const DEFAULT_CONTAINER_WIDTH = 720;
+const DEFAULT_CONTAINER_WIDTH = 900;
 const WIDTH_BUCKET_PX = 64;
+
 const TRANSITION_MODES: ReadonlyArray<{
   readonly value: PageTransitionMode;
   readonly label: string;
@@ -105,8 +118,39 @@ const TRANSITION_MODES: ReadonlyArray<{
   { value: 'curl', label: 'Curl' },
 ];
 
+const TRANSITION_SPEEDS: ReadonlyArray<{
+  readonly value: PageTransitionSpeed;
+  readonly label: string;
+}> = [
+  { value: 'slow', label: 'Slow' },
+  { value: 'medium', label: 'Normal' },
+  { value: 'fast', label: 'Fast' },
+];
+
+const PAGE_FILTER_OPTIONS: ReadonlyArray<{
+  readonly value: PdfPageFilter;
+  readonly label: string;
+}> = [
+  { value: 'original', label: 'Original' },
+  { value: 'paper', label: 'Paper' },
+  { value: 'sepia', label: 'Sepia' },
+  { value: 'invert-dark', label: 'Invert' },
+];
+
+const MARGIN_OPTIONS: ReadonlyArray<{
+  readonly value: PageMarginPreset;
+  readonly label: string;
+}> = [
+  { value: 'compact', label: 'Full' },
+  { value: 'comfortable', label: 'Normal' },
+  { value: 'wide', label: 'Wide' },
+];
+
 function bucketWidth(width: number): number {
-  return Math.max(WIDTH_BUCKET_PX, Math.round(width / WIDTH_BUCKET_PX) * WIDTH_BUCKET_PX);
+  return Math.max(
+    WIDTH_BUCKET_PX,
+    Math.round(width / WIDTH_BUCKET_PX) * WIDTH_BUCKET_PX,
+  );
 }
 
 export function ReaderPage({
@@ -119,14 +163,19 @@ export function ReaderPage({
   const { bookId } = useParams<{ bookId?: string }>();
   const { settings, effectiveReducedMotion, updateSettings } =
     useReaderSettings();
+
   const [controlsVisible, setControlsVisible] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
   const [bookmarks, setBookmarks] = useState<BookmarkRecord[]>([]);
   const [bookmarkLabelInput, setBookmarkLabelInput] = useState('');
   const sessionTrackerRef = useRef<ReadingSessionTracker | null>(null);
 
   const [book, setBook] = useState<BookRecord | null>(null);
-  const [status, setStatus] = useState<ReaderStatus>(bookId ? 'loading' : 'idle');
+  const [status, setStatus] = useState<ReaderStatus>(
+    bookId ? 'loading' : 'idle',
+  );
   const [errorMessage, setErrorMessage] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [submittedPassword, setSubmittedPassword] = useState<string | undefined>(
@@ -139,7 +188,6 @@ export function ReaderPage({
 
   const [isRenderingPage, setIsRenderingPage] = useState(false);
   const [renderError, setRenderError] = useState<string | null>(null);
-  const [firstPageMs, setFirstPageMs] = useState<number | null>(null);
 
   const effectiveInitialMode: PageTransitionMode =
     initialTransitionMode ?? settings.transitionMode;
@@ -148,6 +196,7 @@ export function ReaderPage({
       initialPageIndex: 0,
       pageCount: 0,
       transitionMode: effectiveInitialMode,
+      transitionSpeed: settings.transitionSpeed,
       reducedMotion: effectiveReducedMotion,
     }),
   );
@@ -155,6 +204,12 @@ export function ReaderPage({
     pageIndex: 0,
     pageCount: 0,
     transitionMode: effectiveInitialMode,
+    transitionSpeed: settings.transitionSpeed,
+    durationMs: effectiveReducedMotion
+      ? 0
+      : effectiveInitialMode === 'none'
+        ? 0
+        : TRANSITION_SPEED_MS[settings.transitionSpeed],
     effectiveMode: effectiveReducedMotion ? 'none' : effectiveInitialMode,
     reducedMotion: effectiveReducedMotion,
     lastDirection: 'jump',
@@ -165,15 +220,21 @@ export function ReaderPage({
     return controllerRef.current.subscribe(setTurnState);
   }, []);
 
-  // Sync persisted transition & reduced-motion settings to the controller.
+  // Sync persisted transition, speed, and reduced-motion settings.
   useEffect(() => {
     if (!initialTransitionMode) {
       controllerRef.current.setTransitionMode(settings.transitionMode);
     }
+    controllerRef.current.setTransitionSpeed(settings.transitionSpeed);
     controllerRef.current.setReducedMotion(effectiveReducedMotion);
-  }, [effectiveReducedMotion, initialTransitionMode, settings.transitionMode]);
+  }, [
+    effectiveReducedMotion,
+    initialTransitionMode,
+    settings.transitionMode,
+    settings.transitionSpeed,
+  ]);
 
-  // Best-effort orientation lock while reading.
+  // Apply best-effort orientation lock while reading.
   useEffect(() => {
     void applyOrientationPreference(settings.orientation);
     return () => {
@@ -183,9 +244,16 @@ export function ReaderPage({
     };
   }, [settings.orientation]);
 
+  // Restore system bars when leaving the Reader screen.
+  useEffect(() => {
+    return () => {
+      void applyFullscreenMode(false);
+    };
+  }, []);
+
   const adapterRef = useRef<PdfDocumentAdapter | null>(null);
-  const [resourceBudget, setResourceBudget] = useState<ReaderResourceBudget>(() =>
-    resolveResourceBudget(readSyncHardwareHints()),
+  const [resourceBudget, setResourceBudget] = useState<ReaderResourceBudget>(
+    () => resolveResourceBudget(readSyncHardwareHints()),
   );
   const cacheRef = useRef<PdfPageCache>(new PdfPageCache());
   const activeRenderRef = useRef<PdfRenderHandle | null>(null);
@@ -193,9 +261,9 @@ export function ReaderPage({
   const cancelIdlePrefetchRef = useRef<(() => void) | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const surfaceRef = useRef<HTMLElement | null>(null);
-  const firstPageRecordedRef = useRef(false);
+  const lastBucketWidthRef = useRef<number>(DEFAULT_CONTAINER_WIDTH);
+  const lastDprBucketRef = useRef<number>(1);
 
-  // Refine RAM/battery budget asynchronously via permission-free Battery API if present.
   useEffect(() => {
     let active = true;
     void readFullHardwareHints().then((hints) => {
@@ -217,7 +285,7 @@ export function ReaderPage({
     if (typeof window === 'undefined') {
       return DEFAULT_CONTAINER_WIDTH;
     }
-    return Math.min(window.innerWidth - 32, DEFAULT_CONTAINER_WIDTH);
+    return Math.min(window.innerWidth, DEFAULT_CONTAINER_WIDTH);
   });
 
   const cleanupDocument = useCallback(async () => {
@@ -235,19 +303,26 @@ export function ReaderPage({
     }
   }, []);
 
-  // Measure reading container width responsively.
+  // Measure reading viewport width responsively (zero side gap in fullscreen/compact).
   useEffect(() => {
+    const horizontalPad = isFullscreen
+      ? 0
+      : settings.pageMargin === 'compact'
+        ? 8
+        : settings.pageMargin === 'comfortable'
+          ? 32
+          : 72;
     const updateWidth = () => {
       const node = surfaceRef.current;
-      const raw = node ? node.clientWidth - 32 : window.innerWidth - 32;
+      const raw = (node ? node.clientWidth : window.innerWidth) - horizontalPad;
       setContainerWidth(Math.min(Math.max(240, raw), DEFAULT_CONTAINER_WIDTH));
     };
     updateWidth();
     window.addEventListener('resize', updateWidth);
     return () => window.removeEventListener('resize', updateWidth);
-  }, []);
+  }, [isFullscreen, settings.pageMargin]);
 
-  // Load book metadata and open PDF document when bookId or password changes.
+  // Load book metadata and open PDF document.
   useEffect(() => {
     if (!bookId) {
       return;
@@ -255,10 +330,8 @@ export function ReaderPage({
 
     const controller = new AbortController();
     let active = true;
-    firstPageRecordedRef.current = false;
 
     const load = async () => {
-      setFirstPageMs(null);
       setRenderError(null);
       setStatus('loading');
       setErrorMessage('');
@@ -384,9 +457,7 @@ export function ReaderPage({
           setBookmarks(list);
         }
       })
-      .catch(() => {
-        // Non-fatal: reader still displays pages if bookmarks fail to load.
-      });
+      .catch(() => undefined);
     return () => {
       active = false;
     };
@@ -420,7 +491,7 @@ export function ReaderPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookId, readingData, status]);
 
-  // Render visible page and bounded +/-1 adjacent window.
+  // Render visible page and idle-prefetch +/-1 adjacent window.
   useEffect(() => {
     const adapter = adapterRef.current;
     const host = canvasHostRef.current;
@@ -439,6 +510,8 @@ export function ReaderPage({
       resourceBudget.maxDevicePixelRatio,
       Math.max(1, Math.round(dpr * 2) / 2),
     );
+    lastBucketWidthRef.current = widthBucket;
+    lastDprBucketRef.current = dprBucket;
 
     const windowPages = getAdjacentPageWindow(
       currentPage,
@@ -496,9 +569,7 @@ export function ReaderPage({
               result.canvas.height = 0;
             }
           })
-          .catch(() => {
-            // Prefetch cancellation/failure is non-fatal for the visible page.
-          });
+          .catch(() => undefined);
       });
     };
 
@@ -526,8 +597,6 @@ export function ReaderPage({
         setRenderError(null);
       }
     });
-    const startedAt =
-      typeof performance !== 'undefined' ? performance.now() : Date.now();
     const handle = adapter.renderPage({
       pageNumber: currentPage,
       containerWidth: widthBucket,
@@ -546,14 +615,6 @@ export function ReaderPage({
         cache.set(currentKey, rendered);
         mountCanvas(rendered.canvas);
         setIsRenderingPage(false);
-        if (!firstPageRecordedRef.current) {
-          firstPageRecordedRef.current = true;
-          const elapsed =
-            (typeof performance !== 'undefined'
-              ? performance.now()
-              : Date.now()) - startedAt;
-          setFirstPageMs(Math.round(adapter.loadTimeMs + elapsed));
-        }
         prefetchAdjacent();
       })
       .catch((err: unknown) => {
@@ -565,9 +626,7 @@ export function ReaderPage({
         }
         setIsRenderingPage(false);
         setRenderError(
-          err instanceof Error
-            ? err.message
-            : 'Could not render this page.',
+          err instanceof Error ? err.message : 'Could not render this page.',
         );
       });
 
@@ -588,8 +647,44 @@ export function ReaderPage({
     status,
   ]);
 
+  // Provides cached adjacent page bitmap to PageTurnStage for layered flip reveal.
+  const getPreviewCanvas = useCallback(
+    (dir: 'next' | 'prev'): HTMLCanvasElement | null => {
+      const targetPage = dir === 'next' ? currentPage + 1 : currentPage - 1;
+      if (targetPage < 1 || targetPage > pageCount) {
+        return null;
+      }
+      const key = buildPageCacheKey(
+        targetPage,
+        lastBucketWidthRef.current,
+        lastDprBucketRef.current,
+      );
+      return cacheRef.current.get(key)?.canvas ?? null;
+    },
+    [currentPage, pageCount],
+  );
+
   const toggleControls = useCallback(() => {
-    setControlsVisible((prev) => !prev);
+    setControlsVisible((prev) => {
+      if (prev) {
+        setAppearanceOpen(false);
+        setBookmarksOpen(false);
+      }
+      return !prev;
+    });
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    setIsFullscreen((prev) => {
+      const next = !prev;
+      void applyFullscreenMode(next);
+      if (next) {
+        setControlsVisible(false);
+        setAppearanceOpen(false);
+        setBookmarksOpen(false);
+      }
+      return next;
+    });
   }, []);
 
   const handleNext = useCallback(() => {
@@ -631,7 +726,9 @@ export function ReaderPage({
         target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA';
 
       if (event.key === 'Escape') {
-        if (bookmarksOpen) {
+        if (appearanceOpen) {
+          setAppearanceOpen(false);
+        } else if (bookmarksOpen) {
           setBookmarksOpen(false);
         } else {
           setControlsVisible((prev) => !prev);
@@ -648,12 +745,14 @@ export function ReaderPage({
       } else if (event.key === 'Home') {
         controllerRef.current.goToPage(0);
       } else if (event.key === 'End') {
-        controllerRef.current.goToPage(controllerRef.current.getState().pageCount - 1);
+        controllerRef.current.goToPage(
+          controllerRef.current.getState().pageCount - 1,
+        );
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [bookmarksOpen, status]);
+  }, [appearanceOpen, bookmarksOpen, status]);
 
   const handlePasswordSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -675,13 +774,16 @@ export function ReaderPage({
     setJumpError(null);
     setJumpInput('');
     controllerRef.current.goToPage(targetIndex);
+    setAppearanceOpen(false);
   };
 
   const handleToggleCurrentBookmark = async () => {
     if (!bookId || status !== 'ready') {
       return;
     }
-    const existing = bookmarks.find((bm) => bm.pageIndex === turnState.pageIndex);
+    const existing = bookmarks.find(
+      (bm) => bm.pageIndex === turnState.pageIndex,
+    );
     if (existing) {
       await readingData.removeBookmark(existing.id);
     } else {
@@ -720,6 +822,12 @@ export function ReaderPage({
   );
   const effectiveStatus: ReaderStatus = bookId ? status : 'idle';
   const title = book?.title ?? (bookId ? `Book ${bookId}` : 'Reader');
+
+  const brightnessOverlayOpacity = Math.min(
+    0.6,
+    Math.max(0, 1 - settings.brightness),
+  );
+  const warmthOverlayAlpha = Math.min(0.28, Math.max(0, settings.warmth * 0.28));
 
   const renderSurfaceBody = () => {
     if (effectiveStatus === 'idle') {
@@ -801,7 +909,10 @@ export function ReaderPage({
             Enter the password for this PDF. Passwords are used only in memory
             to unlock the file and are never saved.
           </p>
-          <form className="br-inline-form br-password-form" onSubmit={handlePasswordSubmit}>
+          <form
+            className="br-inline-form br-password-form"
+            onSubmit={handlePasswordSubmit}
+          >
             <label htmlFor="pdf-password-input" className="br-sr-only">
               PDF password
             </label>
@@ -856,8 +967,12 @@ export function ReaderPage({
     return (
       <PageTurnStage
         effectiveMode={turnState.effectiveMode}
+        durationMs={turnState.durationMs}
         direction={turnState.lastDirection}
         turnToken={turnState.turnToken}
+        canGoNext={currentPage < pageCount}
+        canGoPrevious={currentPage > 1}
+        getPreviewCanvas={getPreviewCanvas}
         onNext={handleNext}
         onPrevious={handlePrevious}
         onToggleControls={toggleControls}
@@ -890,15 +1005,20 @@ export function ReaderPage({
     );
   };
 
-  const brightnessOverlayOpacity = Math.min(
-    0.6,
-    Math.max(0, 1 - settings.brightness),
-  );
-
   return (
-    <IonPage className="br-reader-page">
+    <IonPage className="br-reader-page" data-fullscreen={isFullscreen}>
       <IonContent fullscreen className="br-reader-page">
         <div className="br-reader-stage">
+          {warmthOverlayAlpha > 0 ? (
+            <div
+              className="br-warmth-overlay"
+              data-testid="warmth-overlay"
+              style={{
+                backgroundColor: `rgba(255, 174, 82, ${warmthOverlayAlpha.toFixed(3)})`,
+              }}
+              aria-hidden="true"
+            />
+          ) : null}
           {brightnessOverlayOpacity > 0 ? (
             <div
               className="br-brightness-overlay"
@@ -907,6 +1027,7 @@ export function ReaderPage({
               aria-hidden="true"
             />
           ) : null}
+
           <header
             className={`br-reader-chrome br-reader-chrome--top${
               controlsVisible ? '' : ' br-reader-chrome--hidden'
@@ -916,57 +1037,318 @@ export function ReaderPage({
           >
             <Link
               to={ROUTES.library}
-              className="br-btn br-btn--ghost"
+              className="br-btn br-btn--ghost br-icon-btn"
               aria-label="Back to library"
               tabIndex={controlsVisible ? 0 : -1}
             >
               <IonIcon icon={arrowBackOutline} aria-hidden="true" />
-              Library
             </Link>
             <h1 className="br-reader-chrome__title">{title}</h1>
-            {effectiveStatus === 'ready' && pageCount > 0 ? (
-              <>
-                <button
-                  type="button"
-                  className="br-btn br-btn--ghost"
-                  aria-label={
-                    activeBookmark
-                      ? `Remove bookmark on page ${currentPage}`
-                      : `Bookmark page ${currentPage}`
-                  }
-                  aria-pressed={Boolean(activeBookmark)}
-                  tabIndex={controlsVisible ? 0 : -1}
-                  onClick={() => {
-                    void handleToggleCurrentBookmark();
-                  }}
-                >
-                  <IonIcon
-                    icon={activeBookmark ? bookmark : bookmarkOutline}
-                    aria-hidden="true"
-                  />
-                </button>
-                <button
-                  type="button"
-                  className="br-btn br-btn--ghost"
-                  aria-label="Toggle bookmarks list"
-                  aria-expanded={bookmarksOpen}
-                  aria-controls="reader-bookmarks-panel"
-                  tabIndex={controlsVisible ? 0 : -1}
-                  onClick={() => setBookmarksOpen((prev) => !prev)}
-                >
-                  <IonIcon icon={bookmarksOutline} aria-hidden="true" />
-                </button>
-              </>
-            ) : null}
-            <Link
-              to={ROUTES.settings}
-              className="br-btn br-btn--ghost"
-              aria-label="Open reader settings"
-              tabIndex={controlsVisible ? 0 : -1}
-            >
-              <IonIcon icon={settingsOutline} aria-hidden="true" />
-            </Link>
+            <div className="br-reader-top-actions">
+              {effectiveStatus === 'ready' && pageCount > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    className="br-btn br-btn--ghost br-icon-btn"
+                    aria-label={
+                      activeBookmark
+                        ? `Remove bookmark on page ${currentPage}`
+                        : `Bookmark page ${currentPage}`
+                    }
+                    aria-pressed={Boolean(activeBookmark)}
+                    tabIndex={controlsVisible ? 0 : -1}
+                    onClick={() => {
+                      void handleToggleCurrentBookmark();
+                    }}
+                  >
+                    <IonIcon
+                      icon={activeBookmark ? bookmark : bookmarkOutline}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    className="br-btn br-btn--ghost br-icon-btn br-badge-btn"
+                    aria-label="Toggle bookmarks list"
+                    aria-expanded={bookmarksOpen}
+                    aria-controls="reader-bookmarks-panel"
+                    tabIndex={controlsVisible ? 0 : -1}
+                    onClick={() => {
+                      setAppearanceOpen(false);
+                      setBookmarksOpen((prev) => !prev);
+                    }}
+                  >
+                    <IonIcon icon={listOutline} aria-hidden="true" />
+                    {bookmarks.length > 0 ? (
+                      <span className="br-icon-count">{bookmarks.length}</span>
+                    ) : null}
+                  </button>
+                  <button
+                    type="button"
+                    className="br-btn br-btn--ghost br-icon-btn br-aa-btn"
+                    aria-label="Reading display options"
+                    aria-expanded={appearanceOpen}
+                    aria-controls="reader-appearance-sheet"
+                    tabIndex={controlsVisible ? 0 : -1}
+                    onClick={() => {
+                      setBookmarksOpen(false);
+                      setAppearanceOpen((prev) => !prev);
+                    }}
+                  >
+                    Aa
+                  </button>
+                </>
+              ) : null}
+              <button
+                type="button"
+                className="br-btn br-btn--ghost br-icon-btn"
+                aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                aria-pressed={isFullscreen}
+                tabIndex={controlsVisible ? 0 : -1}
+                onClick={toggleFullscreen}
+              >
+                <IonIcon
+                  icon={isFullscreen ? contractOutline : expandOutline}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
           </header>
+
+          {!controlsVisible ? (
+            <button
+              type="button"
+              className="br-btn br-btn--secondary br-reader-toggle-hint"
+              aria-label="Show reading controls"
+              aria-expanded={false}
+              aria-controls="reader-bottom-controls"
+              onClick={(event) => {
+                event.stopPropagation();
+                setControlsVisible(true);
+              }}
+            >
+              <IonIcon icon={ellipsisVerticalOutline} aria-hidden="true" />
+            </button>
+          ) : null}
+
+          {appearanceOpen && effectiveStatus === 'ready' ? (
+            <aside
+              id="reader-appearance-sheet"
+              className="br-bookmarks-panel br-aa-sheet"
+              aria-label="Reading display options"
+              onClick={stopBubble}
+            >
+              <div className="br-bookmarks-panel__header">
+                <h2 className="br-bookmarks-panel__title">Display &amp; Turn</h2>
+                <button
+                  type="button"
+                  className="br-btn br-btn--ghost br-icon-btn"
+                  aria-label="Close display options"
+                  onClick={() => setAppearanceOpen(false)}
+                >
+                  <IonIcon icon={closeOutline} aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="br-aa-group">
+                <span className="br-aa-label">Page turn effect</span>
+                <div
+                  className="br-mode-group br-mode-group--full"
+                  role="group"
+                  aria-label="Page transition style"
+                >
+                  {TRANSITION_MODES.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      className="br-mode-btn"
+                      aria-pressed={turnState.transitionMode === option.value}
+                      onClick={() => {
+                        controllerRef.current.setTransitionMode(option.value);
+                        if (!initialTransitionMode) {
+                          updateSettings({ transitionMode: option.value });
+                        }
+                      }}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="br-aa-group">
+                <span className="br-aa-label">Turn speed</span>
+                <div
+                  className="br-mode-group br-mode-group--full"
+                  role="group"
+                  aria-label="Page turn speed"
+                >
+                  {TRANSITION_SPEEDS.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      className="br-mode-btn"
+                      aria-pressed={turnState.transitionSpeed === option.value}
+                      onClick={() => {
+                        controllerRef.current.setTransitionSpeed(option.value);
+                        updateSettings({ transitionSpeed: option.value });
+                      }}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="br-aa-group">
+                <div className="br-slider-header">
+                  <label htmlFor="reader-warmth-slider" className="br-aa-label">
+                    Light / Warmth
+                  </label>
+                  <span className="br-reader-status">
+                    {Math.round(settings.warmth * 100) === 0
+                      ? 'White'
+                      : `${Math.round(settings.warmth * 100)}% warm`}
+                  </span>
+                </div>
+                <input
+                  id="reader-warmth-slider"
+                  type="range"
+                  className="br-slider br-slider--warmth"
+                  min={Math.round(MIN_WARMTH * 100)}
+                  max={Math.round(MAX_WARMTH * 100)}
+                  step={5}
+                  value={Math.round(settings.warmth * 100)}
+                  onChange={(event) =>
+                    updateSettings({ warmth: Number(event.target.value) / 100 })
+                  }
+                />
+              </div>
+
+              <div className="br-aa-group">
+                <div className="br-slider-header">
+                  <label
+                    htmlFor="reader-brightness-slider"
+                    className="br-aa-label"
+                  >
+                    Brightness
+                  </label>
+                  <span className="br-reader-status">
+                    {Math.round(settings.brightness * 100)}%
+                  </span>
+                </div>
+                <input
+                  id="reader-brightness-slider"
+                  type="range"
+                  className="br-slider"
+                  min={Math.round(MIN_BRIGHTNESS * 100)}
+                  max={Math.round(MAX_BRIGHTNESS * 100)}
+                  step={5}
+                  value={Math.round(settings.brightness * 100)}
+                  onChange={(event) =>
+                    updateSettings({
+                      brightness: Number(event.target.value) / 100,
+                    })
+                  }
+                />
+              </div>
+
+              <div className="br-aa-group">
+                <span className="br-aa-label">Theme</span>
+                <div className="br-pill-group">
+                  {SHELL_THEME_OPTIONS.filter((t) => t.value !== 'system').map(
+                    (option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        className="br-pill-option br-pill-option--compact"
+                        aria-pressed={settings.theme === option.value}
+                        onClick={() => updateSettings({ theme: option.value })}
+                      >
+                        {option.label}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
+
+              <div className="br-aa-group">
+                <span className="br-aa-label">PDF page tone</span>
+                <div className="br-pill-group">
+                  {PAGE_FILTER_OPTIONS.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      className="br-pill-option br-pill-option--compact"
+                      aria-pressed={settings.pageFilter === option.value}
+                      onClick={() =>
+                        updateSettings({ pageFilter: option.value })
+                      }
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="br-aa-group">
+                <span className="br-aa-label">Page fit</span>
+                <div className="br-mode-group br-mode-group--full">
+                  {MARGIN_OPTIONS.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      className="br-mode-btn"
+                      aria-pressed={settings.pageMargin === option.value}
+                      onClick={() =>
+                        updateSettings({ pageMargin: option.value })
+                      }
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <form
+                className="br-jump-form"
+                noValidate
+                onSubmit={handleJumpSubmit}
+              >
+                <label htmlFor="jump-page-input" className="br-sr-only">
+                  Go to page number
+                </label>
+                <input
+                  id="jump-page-input"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={pageCount}
+                  placeholder={`Page (1–${pageCount})`}
+                  className="br-input br-jump-input"
+                  style={{ flex: '1 1 auto' }}
+                  value={jumpInput}
+                  onChange={(event) => {
+                    setJumpInput(event.target.value);
+                    setJumpError(null);
+                  }}
+                />
+                <button type="submit" className="br-btn br-btn--primary">
+                  Go
+                </button>
+              </form>
+              {jumpError ? (
+                <p role="alert" className="br-form-error">
+                  {jumpError}
+                </p>
+              ) : null}
+              {turnState.reducedMotion ? (
+                <p className="br-reader-status">
+                  Reduced motion active — instant page swap is enabled.
+                </p>
+              ) : null}
+            </aside>
+          ) : null}
 
           {bookmarksOpen && effectiveStatus === 'ready' ? (
             <aside
@@ -979,10 +1361,11 @@ export function ReaderPage({
                 <h2 className="br-bookmarks-panel__title">Bookmarks</h2>
                 <button
                   type="button"
-                  className="br-btn br-btn--ghost"
+                  className="br-btn br-btn--ghost br-icon-btn"
+                  aria-label="Close bookmarks"
                   onClick={() => setBookmarksOpen(false)}
                 >
-                  Close
+                  <IonIcon icon={closeOutline} aria-hidden="true" />
                 </button>
               </div>
               <form
@@ -1004,11 +1387,15 @@ export function ReaderPage({
                   onChange={(event) => setBookmarkLabelInput(event.target.value)}
                 />
                 <button type="submit" className="br-btn br-btn--primary">
-                  {activeBookmark ? 'Update bookmark' : `Bookmark page ${currentPage}`}
+                  {activeBookmark
+                    ? 'Update bookmark'
+                    : `Bookmark page ${currentPage}`}
                 </button>
               </form>
               {bookmarks.length === 0 ? (
-                <p className="br-row__desc">No bookmarks saved for this book yet.</p>
+                <p className="br-row__desc">
+                  No bookmarks saved for this book yet.
+                </p>
               ) : (
                 <ul className="br-bookmark-list">
                   {bookmarks.map((bm) => (
@@ -1028,7 +1415,7 @@ export function ReaderPage({
                       </button>
                       <button
                         type="button"
-                        className="br-btn br-btn--ghost"
+                        className="br-btn br-btn--ghost br-icon-btn"
                         aria-label={`Delete bookmark for page ${bm.pageIndex + 1}`}
                         onClick={() => {
                           void handleRemoveBookmark(bm.id);
@@ -1047,31 +1434,19 @@ export function ReaderPage({
             </aside>
           ) : null}
 
-          {!controlsVisible ? (
-            <button
-              type="button"
-              className="br-btn br-btn--secondary br-reader-toggle-hint"
-              aria-label="Show reading controls"
-              aria-expanded={false}
-              aria-controls="reader-bottom-controls"
-              onClick={(event) => {
-                event.stopPropagation();
-                setControlsVisible(true);
-              }}
-            >
-              <IonIcon icon={ellipsisVerticalOutline} aria-hidden="true" />
-              Controls
-            </button>
-          ) : null}
-
           <main
             ref={surfaceRef}
             id="main-content"
             tabIndex={-1}
             aria-label="Reading surface"
-            className={`br-reader-surface br-reader-surface--margin-${settings.pageMargin}`}
+            className={`br-reader-surface ${
+              isFullscreen
+                ? 'br-reader-surface--fullscreen'
+                : `br-reader-surface--margin-${settings.pageMargin}`
+            }`}
             data-page-margin={settings.pageMargin}
             data-page-filter={settings.pageFilter}
+            data-fullscreen={isFullscreen}
             onClick={toggleControls}
           >
             {renderSurfaceBody()}
@@ -1079,7 +1454,7 @@ export function ReaderPage({
 
           <footer
             id="reader-bottom-controls"
-            className={`br-reader-chrome br-reader-chrome--bottom br-reader-chrome--stack${
+            className={`br-reader-chrome br-reader-chrome--bottom br-reader-chrome--slim${
               controlsVisible ? '' : ' br-reader-chrome--hidden'
             }`}
             aria-hidden={!controlsVisible}
@@ -1087,121 +1462,65 @@ export function ReaderPage({
             onClick={stopBubble}
           >
             {effectiveStatus === 'ready' && pageCount > 0 ? (
-              <>
-                <div className="br-pager-row">
-                  <div className="br-pager">
-                    <button
-                      type="button"
-                      className="br-btn br-btn--ghost"
-                      aria-label="Previous page"
-                      disabled={currentPage <= 1}
-                      tabIndex={controlsVisible ? 0 : -1}
-                      onClick={handlePrevious}
-                    >
-                      <IonIcon icon={chevronBackOutline} aria-hidden="true" />
-                      Prev
-                    </button>
-                    <span className="br-reader-status" aria-live="polite">
-                      Page {currentPage} of {pageCount}
-                      {firstPageMs !== null ? ` · ${firstPageMs} ms` : ''}
-                    </span>
-                    <button
-                      type="button"
-                      className="br-btn br-btn--ghost"
-                      aria-label="Next page"
-                      disabled={currentPage >= pageCount}
-                      tabIndex={controlsVisible ? 0 : -1}
-                      onClick={handleNext}
-                    >
-                      Next
-                      <IonIcon icon={chevronForwardOutline} aria-hidden="true" />
-                    </button>
-                  </div>
-
-                  <form
-                    className="br-jump-form"
-                    noValidate
-                    onSubmit={handleJumpSubmit}
-                  >
-                    <label htmlFor="jump-page-input" className="br-sr-only">
-                      Go to page number
-                    </label>
-                    <input
-                      id="jump-page-input"
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      max={pageCount}
-                      placeholder="Page #"
-                      className="br-input br-jump-input"
-                      value={jumpInput}
-                      tabIndex={controlsVisible ? 0 : -1}
-                      onChange={(event) => {
-                        setJumpInput(event.target.value);
-                        setJumpError(null);
-                      }}
-                    />
-                    <button
-                      type="submit"
-                      className="br-btn br-btn--secondary"
-                      tabIndex={controlsVisible ? 0 : -1}
-                    >
-                      Go
-                    </button>
-                  </form>
-                </div>
-
-                {jumpError ? (
-                  <p role="alert" className="br-form-error">
-                    {jumpError}
-                  </p>
-                ) : null}
-
-                <div className="br-pager-row">
-                  <div
-                    className="br-mode-group"
-                    role="group"
-                    aria-label="Page transition style"
-                  >
-                    {TRANSITION_MODES.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        className="br-mode-btn"
-                        aria-pressed={turnState.transitionMode === option.value}
-                        tabIndex={controlsVisible ? 0 : -1}
-                        onClick={() => {
-                          controllerRef.current.setTransitionMode(option.value);
-                          if (!initialTransitionMode) {
-                            updateSettings({ transitionMode: option.value });
-                          }
-                        }}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
-                  {turnState.reducedMotion ? (
-                    <span className="br-reader-status">
-                      Reduced motion active
-                    </span>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="br-btn br-btn--ghost"
-                    aria-label="Hide reading controls"
-                    aria-expanded={controlsVisible}
+              <div className="br-slim-pager">
+                <button
+                  type="button"
+                  className="br-btn br-btn--ghost br-icon-btn"
+                  aria-label="Previous page"
+                  disabled={currentPage <= 1}
+                  tabIndex={controlsVisible ? 0 : -1}
+                  onClick={handlePrevious}
+                >
+                  <IonIcon icon={chevronBackOutline} aria-hidden="true" />
+                </button>
+                <div className="br-scrubber-wrap">
+                  <input
+                    type="range"
+                    className="br-slider br-scrubber"
+                    aria-label="Jump to page slider"
+                    min={1}
+                    max={pageCount}
+                    value={currentPage}
                     tabIndex={controlsVisible ? 0 : -1}
-                    onClick={() => setControlsVisible(false)}
-                  >
-                    Hide
-                  </button>
+                    onChange={(event) => {
+                      controllerRef.current.goToPage(
+                        Number(event.target.value) - 1,
+                      );
+                    }}
+                  />
+                  <span className="br-reader-status" aria-live="polite">
+                    Page {currentPage} of {pageCount}
+                  </span>
                 </div>
-              </>
+                <button
+                  type="button"
+                  className="br-btn br-btn--ghost br-icon-btn"
+                  aria-label="Next page"
+                  disabled={currentPage >= pageCount}
+                  tabIndex={controlsVisible ? 0 : -1}
+                  onClick={handleNext}
+                >
+                  <IonIcon icon={chevronForwardOutline} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="br-btn br-btn--ghost br-icon-btn"
+                  aria-label="Hide reading controls"
+                  aria-expanded={controlsVisible}
+                  tabIndex={controlsVisible ? 0 : -1}
+                  onClick={() => {
+                    setAppearanceOpen(false);
+                    setBookmarksOpen(false);
+                    setControlsVisible(false);
+                  }}
+                >
+                  <IonIcon icon={closeOutline} aria-hidden="true" />
+                </button>
+              </div>
             ) : (
-              <div className="br-pager-row" style={{ width: '100%' }}>
+              <div className="br-slim-pager" style={{ justifyContent: 'space-between', width: '100%' }}>
                 <p className="br-reader-status">
-                  Open a PDF to use swipe, tap zones, and page-turn modes.
+                  Open a PDF to use fullscreen, warmth, and page-turn modes.
                 </p>
                 <button
                   type="button"

@@ -1,14 +1,17 @@
-import type {
-  PageTransitionMode,
-  PageTurnController,
-  PageTurnDirection,
-  PageTurnEngineState,
+import {
+  TRANSITION_SPEED_MS,
+  type PageTransitionMode,
+  type PageTransitionSpeed,
+  type PageTurnController,
+  type PageTurnDirection,
+  type PageTurnEngineState,
 } from './types';
 
 export interface CreatePageTurnControllerOptions {
   readonly initialPageIndex?: number;
   readonly pageCount?: number;
   readonly transitionMode?: PageTransitionMode;
+  readonly transitionSpeed?: PageTransitionSpeed;
   readonly reducedMotion?: boolean;
 }
 
@@ -27,22 +30,34 @@ function resolveEffectiveMode(
   return reducedMotion ? 'none' : mode;
 }
 
+function resolveDurationMs(
+  effectiveMode: PageTransitionMode,
+  speed: PageTransitionSpeed,
+): number {
+  return effectiveMode === 'none' ? 0 : TRANSITION_SPEED_MS[speed];
+}
+
 /**
  * Renderer-independent page-turn controller enforcing strict 0-indexed page
- * bounds, deterministic rapid navigation, and reduced-motion fallbacks.
+ * bounds, deterministic rapid navigation, speed control, and reduced-motion
+ * fallbacks.
  */
 export function createPageTurnController(
   options: CreatePageTurnControllerOptions = {},
 ): PageTurnController {
   const initialCount = Math.max(0, Math.floor(options.pageCount ?? 0));
-  const initialMode: PageTransitionMode = options.transitionMode ?? 'slide';
+  const initialMode: PageTransitionMode = options.transitionMode ?? 'curl';
+  const initialSpeed: PageTransitionSpeed = options.transitionSpeed ?? 'medium';
   const initialReduced = Boolean(options.reducedMotion);
+  const initialEffective = resolveEffectiveMode(initialMode, initialReduced);
 
   let state: PageTurnEngineState = {
     pageIndex: clampPageIndex(options.initialPageIndex ?? 0, initialCount),
     pageCount: initialCount,
     transitionMode: initialMode,
-    effectiveMode: resolveEffectiveMode(initialMode, initialReduced),
+    transitionSpeed: initialSpeed,
+    durationMs: resolveDurationMs(initialEffective, initialSpeed),
+    effectiveMode: initialEffective,
     reducedMotion: initialReduced,
     lastDirection: 'jump',
     turnToken: 0,
@@ -101,10 +116,23 @@ export function createPageTurnController(
       if (state.transitionMode === mode) {
         return;
       }
+      const effectiveMode = resolveEffectiveMode(mode, state.reducedMotion);
       emit({
         ...state,
         transitionMode: mode,
-        effectiveMode: resolveEffectiveMode(mode, state.reducedMotion),
+        effectiveMode,
+        durationMs: resolveDurationMs(effectiveMode, state.transitionSpeed),
+      });
+    },
+
+    setTransitionSpeed(speed: PageTransitionSpeed): void {
+      if (state.transitionSpeed === speed) {
+        return;
+      }
+      emit({
+        ...state,
+        transitionSpeed: speed,
+        durationMs: resolveDurationMs(state.effectiveMode, speed),
       });
     },
 
@@ -113,10 +141,12 @@ export function createPageTurnController(
       if (state.reducedMotion === nextReduced) {
         return;
       }
+      const effectiveMode = resolveEffectiveMode(state.transitionMode, nextReduced);
       emit({
         ...state,
         reducedMotion: nextReduced,
-        effectiveMode: resolveEffectiveMode(state.transitionMode, nextReduced),
+        effectiveMode,
+        durationMs: resolveDurationMs(effectiveMode, state.transitionSpeed),
       });
     },
 

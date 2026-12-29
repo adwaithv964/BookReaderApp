@@ -79,7 +79,7 @@ describe('SettingsPage persistence and comfort controls', () => {
     expect(screen.getByText('70%')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-    expect(screen.getByRole('button', { name: 'System' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );

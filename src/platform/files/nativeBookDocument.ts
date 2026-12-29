@@ -17,6 +17,7 @@ export interface BookDocumentPluginInterface {
     readonly maxBytes?: number;
   }): Promise<{ readonly base64: string }>;
   releasePermission(options: { readonly uri: string }): Promise<void>;
+  setFullscreen(options: { readonly enabled: boolean }): Promise<void>;
 }
 
 export const BookDocument = registerPlugin<BookDocumentPluginInterface>('BookDocument');
@@ -37,4 +38,31 @@ export function decodeBase64ToBytes(base64: string): Uint8Array {
  */
 export function resolveNativeContentUrl(contentUri: string): string {
   return Capacitor.convertFileSrc(contentUri);
+}
+
+/**
+ * Best-effort immersive fullscreen toggle for Android (WindowInsetsController)
+ * and browsers (Fullscreen API). Never throws if unsupported.
+ */
+export async function applyFullscreenMode(enabled: boolean): Promise<void> {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      await BookDocument.setFullscreen({ enabled });
+    } catch {
+      // Non-fatal fallback: CSS fullscreen layout still applies.
+    }
+    return;
+  }
+  if (typeof document === 'undefined') {
+    return;
+  }
+  try {
+    if (enabled && !document.fullscreenElement) {
+      await document.documentElement.requestFullscreen?.();
+    } else if (!enabled && document.fullscreenElement) {
+      await document.exitFullscreen?.();
+    }
+  } catch {
+    // Browser may block fullscreen outside direct user gesture.
+  }
 }

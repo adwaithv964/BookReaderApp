@@ -256,17 +256,25 @@ describe('ReaderPage PDF lifecycle', () => {
       await screen.findByRole('img', { name: 'PDF page 1 of 6' }),
     ).toBeInTheDocument();
 
+    // Open the Aa Display & Turn quick sheet for jump-to-page, mode, speed, and warmth.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reading display options' }),
+    );
+    const sheet = screen.getByRole('complementary', {
+      name: 'Reading display options',
+    });
+
     // Jump to invalid page shows validation error without moving.
-    const jumpInput = screen.getByLabelText('Go to page number');
+    const jumpInput = within(sheet).getByLabelText('Go to page number');
     fireEvent.change(jumpInput, { target: { value: '99' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Go' }));
     expect(
-      await screen.findByText(/Enter a page from 1 to 6/i),
+      await within(sheet).findByText(/Enter a page from 1 to 6/i),
     ).toBeInTheDocument();
 
     // Valid jump to page 5.
     fireEvent.change(jumpInput, { target: { value: '5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Go' }));
     expect(
       await screen.findByRole('img', { name: 'PDF page 5 of 6' }),
     ).toBeInTheDocument();
@@ -278,14 +286,76 @@ describe('ReaderPage PDF lifecycle', () => {
       await screen.findByRole('img', { name: 'PDF page 6 of 6' }),
     ).toBeInTheDocument();
 
-    // Switch transition mode to Slide and None.
-    const slideBtn = screen.getByRole('button', { name: 'Slide' });
+    // Re-open Aa sheet and switch transition mode + 3-level turn speed.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reading display options' }),
+    );
+    const reopenedSheet = screen.getByRole('complementary', {
+      name: 'Reading display options',
+    });
+    const slideBtn = within(reopenedSheet).getByRole('button', { name: 'Slide' });
     fireEvent.click(slideBtn);
     expect(slideBtn).toHaveAttribute('aria-pressed', 'true');
 
-    const noneBtn = screen.getByRole('button', { name: 'None' });
+    const slowBtn = within(reopenedSheet).getByRole('button', { name: 'Slow' });
+    fireEvent.click(slowBtn);
+    expect(slowBtn).toHaveAttribute('aria-pressed', 'true');
+
+    const noneBtn = within(reopenedSheet).getByRole('button', { name: 'None' });
     fireEvent.click(noneBtn);
     expect(noneBtn).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('toggles fullscreen mode and renders adjustable warmth overlay only above 0%', async () => {
+    const file = new File(['%PDF-1.4\n'], 'Warm.pdf', {
+      type: 'application/pdf',
+    });
+    const stub = makeStubAdapter(3);
+
+    render(
+      <ThemeProvider
+        storage={{
+          getItem: async () => null,
+          setItem: async () => undefined,
+        }}
+      >
+        <IonApp>
+          <IonReactMemoryRouter initialEntries={['/reader/book-1']}>
+            <Routes>
+              <Route
+                path="/reader/:bookId"
+                element={
+                  <ReaderPage
+                    service={makeLibraryService(sampleBook)}
+                    getFile={() => file}
+                    openFile={async () => stub.adapter}
+                  />
+                }
+              />
+            </Routes>
+          </IonReactMemoryRouter>
+        </IonApp>
+      </ThemeProvider>,
+    );
+
+    expect(
+      await screen.findByRole('img', { name: 'PDF page 1 of 3' }),
+    ).toBeInTheDocument();
+    // Default warmth is 0 (crisp white, no yellow tint overlay).
+    expect(screen.queryByTestId('warmth-overlay')).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reading display options' }),
+    );
+    fireEvent.change(screen.getByLabelText('Light / Warmth'), {
+      target: { value: '50' },
+    });
+    expect(await screen.findByTestId('warmth-overlay')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enter fullscreen' }));
+    expect(
+      screen.getByRole('main', { name: 'Reading surface' }),
+    ).toHaveAttribute('data-fullscreen', 'true');
   });
 
   it('applies persisted brightness overlay, margins, and PDF filter while preserving page on resize', async () => {

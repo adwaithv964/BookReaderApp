@@ -55,6 +55,17 @@ describe('createPageTurnController', () => {
 
     controller.setReducedMotion(false);
     expect(controller.getState().effectiveMode).toBe('slide');
+    expect(controller.getState().durationMs).toBe(420);
+
+    controller.setTransitionSpeed('slow');
+    expect(controller.getState().transitionSpeed).toBe('slow');
+    expect(controller.getState().durationMs).toBe(680);
+
+    controller.setTransitionSpeed('fast');
+    expect(controller.getState().durationMs).toBe(200);
+
+    controller.setReducedMotion(true);
+    expect(controller.getState().durationMs).toBe(0);
   });
 
   it('supports unsubscribe and empty pageCount safely', () => {

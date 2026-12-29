@@ -48,12 +48,14 @@ describe('readerSettings schema and persistence', () => {
         reducedMotion: 'on',
       }),
     );
-    expect(parsed.theme).toBe('system');
+    expect(parsed.theme).toBe('light');
     expect(parsed.pageFilter).toBe('sepia');
     expect(parsed.brightness).toBe(MIN_BRIGHTNESS);
+    expect(parsed.warmth).toBe(0);
     expect(parsed.pageMargin).toBe('wide');
     expect(parsed.orientation).toBe('auto');
     expect(parsed.transitionMode).toBe('slide');
+    expect(parsed.transitionSpeed).toBe('medium');
     expect(parsed.reducedMotion).toBe('on');
   });
 

@@ -1,5 +1,8 @@
 import { Preferences } from '@capacitor/preferences';
-import type { PageTransitionMode } from '../reader/page-turn/types';
+import type {
+  PageTransitionMode,
+  PageTransitionSpeed,
+} from '../reader/page-turn/types';
 
 export type ShellTheme = 'system' | 'light' | 'cream' | 'sepia' | 'dark';
 export type PdfPageFilter = 'original' | 'paper' | 'sepia' | 'invert-dark';
@@ -11,6 +14,8 @@ export const SETTINGS_SCHEMA_VERSION = 1;
 export const SETTINGS_STORAGE_KEY = 'ebookreader.settings.v1';
 export const MIN_BRIGHTNESS = 0.4;
 export const MAX_BRIGHTNESS = 1.0;
+export const MIN_WARMTH = 0.0;
+export const MAX_WARMTH = 1.0;
 
 export interface ReaderSettings {
   readonly schemaVersion: typeof SETTINGS_SCHEMA_VERSION;
@@ -18,20 +23,25 @@ export interface ReaderSettings {
   readonly pageFilter: PdfPageFilter;
   /** App-level brightness scalar in [0.4, 1.0]. Never dims screen to black. */
   readonly brightness: number;
+  /** Warm tint scalar in [0.0, 1.0]. 0 = crisp neutral white (no yellow). */
+  readonly warmth: number;
   readonly pageMargin: PageMarginPreset;
   readonly orientation: OrientationPreference;
   readonly transitionMode: PageTransitionMode;
+  readonly transitionSpeed: PageTransitionSpeed;
   readonly reducedMotion: ReducedMotionPreference;
 }
 
 export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   schemaVersion: SETTINGS_SCHEMA_VERSION,
-  theme: 'system',
+  theme: 'light',
   pageFilter: 'original',
   brightness: 1.0,
-  pageMargin: 'comfortable',
+  warmth: 0.0,
+  pageMargin: 'compact',
   orientation: 'auto',
   transitionMode: 'curl',
+  transitionSpeed: 'medium',
   reducedMotion: 'system',
 };
 
@@ -59,6 +69,7 @@ const VALID_ORIENTATIONS = new Set<OrientationPreference>([
   'landscape',
 ]);
 const VALID_TRANSITIONS = new Set<PageTransitionMode>(['none', 'slide', 'curl']);
+const VALID_SPEEDS = new Set<PageTransitionSpeed>(['slow', 'medium', 'fast']);
 const VALID_REDUCED_MOTION = new Set<ReducedMotionPreference>([
   'system',
   'on',
@@ -70,6 +81,13 @@ export function clampBrightness(value: unknown): number {
     return DEFAULT_READER_SETTINGS.brightness;
   }
   return Math.min(Math.max(value, MIN_BRIGHTNESS), MAX_BRIGHTNESS);
+}
+
+export function clampWarmth(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_READER_SETTINGS.warmth;
+  }
+  return Math.min(Math.max(value, MIN_WARMTH), MAX_WARMTH);
 }
 
 /**
@@ -103,6 +121,7 @@ export function parseReaderSettings(raw: string | null | undefined): ReaderSetti
         ? (obj.pageFilter as PdfPageFilter)
         : DEFAULT_READER_SETTINGS.pageFilter,
     brightness: clampBrightness(obj.brightness),
+    warmth: clampWarmth(obj.warmth),
     pageMargin:
       typeof obj.pageMargin === 'string' &&
       VALID_MARGINS.has(obj.pageMargin as PageMarginPreset)
@@ -118,6 +137,11 @@ export function parseReaderSettings(raw: string | null | undefined): ReaderSetti
       VALID_TRANSITIONS.has(obj.transitionMode as PageTransitionMode)
         ? (obj.transitionMode as PageTransitionMode)
         : DEFAULT_READER_SETTINGS.transitionMode,
+    transitionSpeed:
+      typeof obj.transitionSpeed === 'string' &&
+      VALID_SPEEDS.has(obj.transitionSpeed as PageTransitionSpeed)
+        ? (obj.transitionSpeed as PageTransitionSpeed)
+        : DEFAULT_READER_SETTINGS.transitionSpeed,
     reducedMotion:
       typeof obj.reducedMotion === 'string' &&
       VALID_REDUCED_MOTION.has(obj.reducedMotion as ReducedMotionPreference)
@@ -173,6 +197,7 @@ export async function saveReaderSettings(
     ...settings,
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     brightness: clampBrightness(settings.brightness),
+    warmth: clampWarmth(settings.warmth),
   };
   try {
     await storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(normalized));

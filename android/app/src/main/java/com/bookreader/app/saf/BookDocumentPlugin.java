@@ -9,6 +9,9 @@ import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import android.util.Base64;
 import androidx.activity.result.ActivityResult;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -185,5 +188,35 @@ public class BookDocumentPlugin extends Plugin {
             }
         }
         call.resolve();
+    }
+
+    /**
+     * Toggles immersive fullscreen mode (hides/shows Android status & nav bars)
+     * with transient swipe-to-reveal behavior.
+     */
+    @PluginMethod
+    public void setFullscreen(PluginCall call) {
+        boolean enabled = call.getBoolean("enabled", false);
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve();
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            WindowCompat.setDecorFitsSystemWindows(activity.getWindow(), !enabled);
+            WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(
+                activity.getWindow(),
+                activity.getWindow().getDecorView()
+            );
+            if (enabled) {
+                controller.setSystemBarsBehavior(
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                );
+                controller.hide(WindowInsetsCompat.Type.systemBars());
+            } else {
+                controller.show(WindowInsetsCompat.Type.systemBars());
+            }
+            call.resolve();
+        });
     }
 }

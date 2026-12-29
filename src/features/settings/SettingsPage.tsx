@@ -13,13 +13,18 @@ import {
 } from '../reading-data/readingDataRepository';
 import {
   MAX_BRIGHTNESS,
+  MAX_WARMTH,
   MIN_BRIGHTNESS,
+  MIN_WARMTH,
   type OrientationPreference,
   type PageMarginPreset,
   type PdfPageFilter,
   type ReducedMotionPreference,
 } from './readerSettings';
-import type { PageTransitionMode } from '../reader/page-turn/types';
+import type {
+  PageTransitionMode,
+  PageTransitionSpeed,
+} from '../reader/page-turn/types';
 import {
   SHELL_THEME_OPTIONS,
   useReaderSettings,
@@ -61,6 +66,15 @@ const TRANSITION_OPTIONS: ReadonlyArray<{
   { value: 'none', label: 'None' },
   { value: 'slide', label: 'Slide' },
   { value: 'curl', label: 'Curl' },
+];
+
+const SPEED_OPTIONS: ReadonlyArray<{
+  readonly value: PageTransitionSpeed;
+  readonly label: string;
+}> = [
+  { value: 'slow', label: 'Slow' },
+  { value: 'medium', label: 'Normal' },
+  { value: 'fast', label: 'Fast' },
 ];
 
 const MOTION_OPTIONS: ReadonlyArray<{
@@ -194,6 +208,37 @@ export function SettingsPage({
 
               <div>
                 <div className="br-slider-header">
+                  <label htmlFor="warmth-slider" className="br-row__title">
+                    Light / Warmth
+                  </label>
+                  <span className="br-badge br-badge--neutral">
+                    {Math.round(settings.warmth * 100) === 0
+                      ? 'White'
+                      : `${Math.round(settings.warmth * 100)}% warm`}
+                  </span>
+                </div>
+                <input
+                  id="warmth-slider"
+                  type="range"
+                  className="br-slider br-slider--warmth"
+                  min={Math.round(MIN_WARMTH * 100)}
+                  max={Math.round(MAX_WARMTH * 100)}
+                  step={5}
+                  value={Math.round(settings.warmth * 100)}
+                  onChange={(event) =>
+                    updateSettings({ warmth: Number(event.target.value) / 100 })
+                  }
+                />
+                <p className="br-row__desc">
+                  Keep at 0% for crisp neutral white pages, or slide right for a
+                  softer warm tint.
+                </p>
+              </div>
+
+              <div className="br-settings-divider" />
+
+              <div>
+                <div className="br-slider-header">
                   <label htmlFor="brightness-slider" className="br-row__title">
                     App-level brightness
                   </label>
@@ -298,6 +343,32 @@ export function SettingsPage({
                       aria-pressed={settings.transitionMode === option.value}
                       onClick={() =>
                         updateSettings({ transitionMode: option.value })
+                      }
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="br-settings-divider" />
+
+              <div>
+                <h3 className="br-row__title">Page-turn speed</h3>
+                <div
+                  className="br-pill-group"
+                  role="group"
+                  aria-label="Page-turn speed"
+                  style={{ marginTop: 'var(--br-space-2)' }}
+                >
+                  {SPEED_OPTIONS.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      className="br-pill-option"
+                      aria-pressed={settings.transitionSpeed === option.value}
+                      onClick={() =>
+                        updateSettings({ transitionSpeed: option.value })
                       }
                     >
                       {option.label}
