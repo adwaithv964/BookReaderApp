@@ -34,7 +34,7 @@ Read your own PDF books in a calm, distraction-free reading environment built fo
 ## 3. Store Graphics & Asset Requirements
 | Asset | Play Store Spec | Current Status |
 |---|---|---|
-| **App icon** | `512 × 512 px`, 32-bit PNG (alpha allowed), max `1024 KB`, no rounded-corner masking baked in | Vector adaptive icon exists in `android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml` (`#FAF7F2` / `#8A4B2A`). **Owner action:** export crisp `512 × 512 PNG` and regenerate legacy `mipmap-*/ic_launcher*.png` + splash PNGs. |
+| **App icon** | `512 × 512 px`, 32-bit PNG (alpha allowed), max `1024 KB`, no rounded-corner masking baked in | **Ready:** [play-store-icon-512.png](file:///c:/Projects/PDF-E-BookReader/assets/branding/play-store-icon-512.png) (`512 × 512 PNG`, ~270 KB), master `assets/branding/icon-master-1024.png`, all Android `mipmap-*/ic_launcher*.png` (`mdpi`–`xxxhdpi`), adaptive bg `#201610`, and web `public/favicon.png` / `apple-touch-icon.png`. *(Splash screen PNGs still default Capacitor placeholders — optional polish.)* |
 | **Feature graphic** | `1024 × 500 px`, PNG or JPEG (no alpha), max `15 MB` | **Owner action:** create calm warm-paper banner with app title & book mark; avoid small text near edges. |
 | **Phone screenshots** | 2–8 screenshots (`16:9` or `9:16`), min side `320 px`, max `3840 px`, PNG/JPEG | **Owner action:** capture from the real Android Debug APK / Release build using royalty-free / public-domain or self-created sample PDFs (never copyrighted books!). |
 | **7" / 10" Tablet screenshots** | Optional (recommended if supporting tablets) | Capture landscape & portrait Reader views if targeting tablets. |

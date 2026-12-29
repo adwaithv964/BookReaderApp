@@ -203,6 +203,11 @@ Next action: run `/book-reader-next`
 - `supply-chain-risk-auditor` final sweep (`30` direct + `351` transitive lockfile packages): `COLLECT_EXIT=0`, `RENDER_EXIT=0`. Direct deps: **0/30 known advisories**, **0/30 deprecated/yanked**, **0/30 archived**, **0/30 install-time scripts**, **0/25 dangerous CI workflows**. Transitive: same single unreachable upstream entry `domutils@3.2.2` (absent from `dist/assets/*.js`).
 - User explicitly approved commit & push to `https://github.com/adwaithv964/BookReaderApp.git` (`main`).
 
+## App icon update (2026-12-30)
+- Generated custom editorial book-reader app icon via `image-generator` (warm walnut-terracotta hardcover open book, cream parchment layered pages, terracotta-copper swallowtail bookmark ribbon, matte espresso-to-walnut radial bg `#201610`, zero text).
+- Exported via Pillow `12.3.0`: `assets/branding/icon-master-1024.png`, `assets/branding/play-store-icon-512.png` (`276,991 B`), `public/favicon.png` (`64×64`), `public/apple-touch-icon.png` (`180×180`), and all 5 Android densities (`mdpi`–`xxxhdpi`: `ic_launcher.png`, `ic_launcher_round.png`, `ic_launcher_foreground.png`).
+- Updated `android/app/src/main/res/values/ic_launcher_background.xml` to `#201610` and linked favicons in `index.html`.
+
 ## Phase log
 | Phase | Status | Evidence / notes |
 |---|---|---|
